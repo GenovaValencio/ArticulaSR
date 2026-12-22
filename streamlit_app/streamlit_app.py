@@ -1,4 +1,7 @@
+import base64
+import queue
 import tempfile
+import uuid
 from pathlib import Path
 
 import streamlit as st
@@ -6,6 +9,7 @@ import streamlit.components.v1 as components
 from faster_whisper import WhisperModel
 
 from src.align import script_metrics
+from src.live import LiveManager
 from src.presentation_metrics import compute_metrics
 from src.scoring import score_presentation
 from src.visual import sanitize_visual
@@ -18,11 +22,30 @@ live_camera = components.declare_component(
     "articula_live_camera",
     path=str(Path(__file__).parent / "live_camera"),
 )
+live_microphone = components.declare_component(
+    "articula_live_microphone",
+    path=str(Path(__file__).parent / "live_microphone"),
+)
 
 
 @st.cache_resource(show_spinner=False)
 def get_whisper_model(model_size):
     return WhisperModel(model_size, device="cpu", compute_type="int8")
+
+
+@st.cache_resource(show_spinner=False)
+def get_live_manager():
+    return LiveManager()
+
+
+def live_transcribe(audio, language):
+    segments, _ = get_whisper_model(MODEL_SIZE).transcribe(
+        audio,
+        language=language,
+        beam_size=1,
+        vad_filter=True,
+    )
+    return " ".join(segment.text.strip() for segment in segments).strip()
 
 
 def transcribe_audio(audio_bytes, filename, language):
@@ -83,8 +106,8 @@ def analyze_presentation(transcript, words, audio_seconds, visual, script_text):
 st.set_page_config(page_title="Articula — Penilai Presentasi", layout="wide")
 st.title("Articula — Penilai Presentasi")
 st.caption(
-    "Versi Streamlit: rekam atau unggah audio untuk penilaian. "
-    "Kamera memproses wajah di browser; yang dikirim ke aplikasi hanya ringkasan metrik."
+    "Video kamera diproses di browser; hanya ringkasan metrik visual yang dikirim. "
+    "Audio mikrofon atau unggahan diproses server untuk transkripsi Whisper."
 )
 
 if "session_id" not in st.session_state:
@@ -93,16 +116,50 @@ if "camera_snapshot" not in st.session_state:
     st.session_state["camera_snapshot"] = None
 if "analysis_result" not in st.session_state:
     st.session_state["analysis_result"] = None
+if "live_sid" not in st.session_state:
+    st.session_state["live_sid"] = uuid.uuid4().hex
+if "live_active" not in st.session_state:
+    st.session_state["live_active"] = False
+if "mic_last_seq" not in st.session_state:
+    st.session_state["mic_last_seq"] = -1
+if "live_queue" not in st.session_state:
+    st.session_state["live_queue"] = None
+if "live_finals" not in st.session_state:
+    st.session_state["live_finals"] = []
+if "live_partial" not in st.session_state:
+    st.session_state["live_partial"] = ""
+if "live_status" not in st.session_state:
+    st.session_state["live_status"] = "Mikrofon belum aktif."
+if "live_error" not in st.session_state:
+    st.session_state["live_error"] = None
 
 if st.button("Mulai sesi baru"):
+    if st.session_state["live_active"]:
+        get_live_manager().stop(st.session_state["live_sid"])
     st.session_state["session_id"] += 1
     st.session_state["camera_snapshot"] = None
     st.session_state["analysis_result"] = None
+    st.session_state["live_sid"] = uuid.uuid4().hex
+    st.session_state["live_active"] = False
+    st.session_state["mic_last_seq"] = -1
+    st.session_state["live_queue"] = None
+    st.session_state["live_finals"] = []
+    st.session_state["live_partial"] = ""
+    st.session_state["live_status"] = "Mikrofon belum aktif."
+    st.session_state["live_error"] = None
     st.rerun()
 
-language_label = st.selectbox("Bahasa presentasi", ["Bahasa Indonesia", "English"])
+language_label = st.selectbox(
+    "Bahasa presentasi",
+    ["Bahasa Indonesia", "English"],
+    disabled=st.session_state["live_active"],
+)
 language = "id" if language_label == "Bahasa Indonesia" else "en"
-script_text = st.text_area("Naskah latihan (opsional)", height=100)
+script_text = st.text_area(
+    "Naskah latihan (opsional)",
+    height=100,
+    disabled=st.session_state["live_active"],
+)
 
 st.subheader("1. Kamera live (opsional)")
 st.caption(
@@ -128,42 +185,147 @@ elif isinstance(camera_value, dict) and camera_value.get("error"):
 else:
     st.info("Belum ada sampel kamera. Skor dapat dihitung hanya dari audio.")
 
-st.subheader("2. Audio presentasi")
+st.subheader("2. Mikrofon live / audio")
 audio_source = st.radio(
     "Sumber audio",
-    ["Rekam dengan mikrofon", "Unggah file audio"],
+    ["Mikrofon live (transkripsi saat berbicara)", "Unggah file audio"],
     horizontal=True,
+    disabled=st.session_state["live_active"],
 )
-if audio_source == "Rekam dengan mikrofon":
-    audio_file = st.audio_input("Rekam presentasi")
+if audio_source == "Mikrofon live (transkripsi saat berbicara)":
+    mic_value = live_microphone(
+        default=None,
+        language=language,
+        key=f"live-microphone-{st.session_state['session_id']}",
+    )
+    if isinstance(mic_value, dict):
+        sequence = mic_value.get("seq")
+        if isinstance(sequence, int) and sequence > st.session_state["mic_last_seq"]:
+            state = mic_value.get("state")
+            manager = get_live_manager()
+            live_sid = st.session_state["live_sid"]
+            if state in {"started", "chunk"} and not st.session_state["live_active"]:
+                events = queue.Queue()
+                st.session_state["live_queue"] = events
+                st.session_state["live_finals"] = []
+                st.session_state["live_partial"] = ""
+                st.session_state["live_error"] = None
+                st.session_state["analysis_result"] = None
+                st.session_state["live_status"] = "Menyiapkan Whisper tiny..."
+                manager.start(
+                    live_sid,
+                    lambda audio: live_transcribe(audio, language),
+                    events.put,
+                    prepare=lambda: get_whisper_model(MODEL_SIZE),
+                )
+                st.session_state["live_active"] = True
+            if state == "chunk" and st.session_state["live_active"]:
+                pcm = base64.b64decode(mic_value["pcm"], validate=True)
+                manager.feed(live_sid, pcm)
+            elif state == "stopped":
+                if st.session_state["live_active"]:
+                    if mic_value.get("pcm"):
+                        manager.feed(
+                            live_sid,
+                            base64.b64decode(mic_value["pcm"], validate=True),
+                        )
+                    manager.stop(live_sid)
+                st.session_state["live_active"] = False
+                st.session_state["live_status"] = "Rekaman selesai. Menyusun penilaian akhir..."
+                encoded_audio = mic_value.get("audio_base64")
+                filename = mic_value.get("filename")
+                if not isinstance(encoded_audio, str) or not encoded_audio or not isinstance(filename, str):
+                    st.session_state["live_error"] = "Rekaman kosong atau format audio tidak tersedia."
+                else:
+                    audio_bytes = base64.b64decode(encoded_audio, validate=True)
+                    with st.spinner("Menyusun transkrip akhir dan penilaian..."):
+                        transcript, words, audio_seconds = transcribe_audio(
+                            audio_bytes,
+                            filename,
+                            language,
+                        )
+                        st.session_state["analysis_result"] = analyze_presentation(
+                            transcript,
+                            words,
+                            audio_seconds,
+                            visual,
+                            script_text,
+                        )
+                    st.session_state["live_status"] = "Analisis akhir siap."
+            elif state == "error":
+                st.session_state["live_error"] = mic_value.get(
+                    "message",
+                    "Mikrofon tidak dapat dimulai.",
+                )
+            elif state == "aborted":
+                if st.session_state["live_active"]:
+                    manager.stop(live_sid)
+                st.session_state["live_active"] = False
+                st.session_state["live_status"] = "Rekaman live terputus sebelum selesai."
+            elif state not in {"chunk", "started", "stopped", "aborted"}:
+                st.session_state["live_error"] = "Pesan mikrofon tidak dikenali."
+            st.session_state["mic_last_seq"] = sequence
+
+    events = st.session_state["live_queue"]
+    if events is not None:
+        while True:
+            try:
+                event = events.get_nowait()
+            except queue.Empty:
+                break
+            if event["type"] == "loading":
+                st.session_state["live_status"] = "Memuat Whisper tiny..."
+            elif event["type"] == "ready":
+                st.session_state["live_status"] = "Mendengarkan; ucapan tampil beberapa detik kemudian."
+            elif event["type"] == "partial":
+                st.session_state["live_partial"] = event["text"]
+            elif event["type"] == "final":
+                st.session_state["live_finals"].append(event["text"])
+                st.session_state["live_partial"] = ""
+            elif event["type"] == "lag":
+                st.session_state["live_status"] = (
+                    f"Transkripsi tertinggal {event['buffered_sec']} detik."
+                )
+            elif event["type"] == "error":
+                st.session_state["live_error"] = event["message"]
+            elif event["type"] == "stopped" and st.session_state["live_active"]:
+                st.session_state["live_status"] = "Transkripsi live selesai."
+
+    st.caption(
+        "Audio mikrofon dikirim ke server untuk transkripsi live dan penilaian akhir. "
+        "Video kamera tetap diproses di browser."
+    )
+    st.subheader("Transkrip live")
+    live_text = " ".join(st.session_state["live_finals"])
+    if st.session_state["live_partial"]:
+        live_text = " ".join(filter(None, [live_text, st.session_state["live_partial"]]))
+    st.code(live_text or "Transkrip akan muncul setelah Anda mulai berbicara.")
+    st.caption(st.session_state["live_status"])
+    if st.session_state["live_error"]:
+        st.error(st.session_state["live_error"])
 else:
     audio_file = st.file_uploader(
         "Pilih file audio",
         type=["flac", "m4a", "mp3", "mp4", "ogg", "wav", "webm"],
     )
-
-if audio_file is not None:
-    audio_bytes = audio_file.getvalue()
-    audio_name = audio_file.name or "presentation.wav"
-    st.audio(audio_bytes)
-else:
-    audio_bytes = None
-    audio_name = ""
-
-if st.button("Analisis presentasi", type="primary", disabled=audio_file is None):
-    with st.spinner("Memuat Whisper tiny dan menganalisis audio..."):
-        transcript, words, audio_seconds = transcribe_audio(
-            audio_bytes,
-            audio_name,
-            language,
-        )
-        st.session_state["analysis_result"] = analyze_presentation(
-            transcript,
-            words,
-            audio_seconds,
-            visual,
-            script_text,
-        )
+    if audio_file is not None:
+        audio_bytes = audio_file.getvalue()
+        audio_name = audio_file.name or "presentation.wav"
+        st.audio(audio_bytes)
+        if st.button("Analisis audio", type="primary"):
+            with st.spinner("Memuat Whisper tiny dan menganalisis audio..."):
+                transcript, words, audio_seconds = transcribe_audio(
+                    audio_bytes,
+                    audio_name,
+                    language,
+                )
+                st.session_state["analysis_result"] = analyze_presentation(
+                    transcript,
+                    words,
+                    audio_seconds,
+                    visual,
+                    script_text,
+                )
 
 result = st.session_state["analysis_result"]
 if result:
@@ -216,6 +378,6 @@ if result:
         st.write(result["transcript"] or "Tidak ada kata yang terdeteksi.")
 
 st.caption(
-    "Versi ini tidak melakukan transkripsi mikrofon secara langsung. "
-    "Audio diproses setelah rekaman selesai; model Whisper tiny digunakan agar lebih ringan."
+    "Whisper tiny berjalan di CPU agar lebih ringan. Muat pertama kali dapat memerlukan "
+    "waktu karena model diunduh."
 )

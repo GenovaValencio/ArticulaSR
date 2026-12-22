@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: transparent;
+        color: #e5e7eb;
+      }
+      .panel {
+        display: grid;
+        gap: 0.65rem;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+      button {
+        border: 1px solid #4b5563;
+        border-radius: 0.5rem;
+        padding: 0.55rem 0.85rem;
+        background: #172554;
+        color: white;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+      #status {
+        min-height: 1.25rem;
+        margin: 0;
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <div class="controls">
+        <button id="start">Mulai mikrofon live</button>
+        <button id="stop" disabled>Selesai &amp; analisis</button>
+      </div>
+      <p id="status" role="status">Mikrofon belum aktif.</p>
+    </main>
+    <script>
+      const SAMPLE_RATE = 16000;
+      const CHUNK_SECONDS = 0.5;
+      const $ = (id) => document.getElementById(id);
+      let sequence = 0;
+      let language = "id";
+      let stream = null;
+      let recorder = null;
+      let audioContext = null;
+      let processor = null;
+      let silentGain = null;
+      let inputSampleRate = SAMPLE_RATE;
+      let sampleBuffer = [];
+      let recordingParts = [];
+      let capturing = false;
+
+      function send(type, payload = {}) {
+        window.parent.postMessage(
+          { isStreamlitMessage: true, type, ...payload },
+          "*",
+        );
+      }
+
+      function setValue(state, payload = {}) {
+        sequence += 1;
+        send("streamlit:setComponentValue", {
+          dataType: "json",
+          value: { state, seq: sequence, ...payload },
+        });
+      }
+
+      function resample(samples, sourceRate) {
+        if (sourceRate === SAMPLE_RATE) return samples;
+        const outputLength = Math.floor(samples.length * SAMPLE_RATE / sourceRate);
+        const output = new Float32Array(outputLength);
+        for (let i = 0; i < outputLength; i++) {
+          const sourceIndex = i * sourceRate / SAMPLE_RATE;
+          const left = Math.floor(sourceIndex);
+          const fraction = sourceIndex - left;
+          const right = Math.min(left + 1, samples.length - 1);
+          output[i] = samples[left] * (1 - fraction) + samples[right] * fraction;
+        }
+        return output;
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary);
+      }
+
+      function encodePcm(samples) {
+        const pcm = resample(samples, inputSampleRate);
+        const bytes = new Uint8Array(pcm.length * 2);
+        const view = new DataView(bytes.buffer);
+        for (let i = 0; i < pcm.length; i++) {
+          const sample = Math.max(-1, Math.min(1, pcm[i]));
+          view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        }
+        return bytesToBase64(bytes);
+      }
+
+      function stopTracks() {
+        capturing = false;
+        if (processor) processor.disconnect();
+        if (silentGain) silentGain.disconnect();
+        processor = null;
+        silentGain = null;
+        if (audioContext && audioContext.state !== "closed") audioContext.close();
+        audioContext = null;
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+
+      async function startCapture() {
+        $("start").disabled = true;
+        $("status").textContent = "Meminta izin mikrofon...";
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recordingParts = [];
+          sampleBuffer = [];
+
+          const mimeType = [
+            "audio/webm;codecs=opus",
+            "audio/webm",
+            "audio/mp4",
+            "audio/ogg;codecs=opus",
+          ].find((type) => MediaRecorder.isTypeSupported(type));
+          recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+          recorder.addEventListener("dataavailable", (event) => {
+            if (event.data.size) recordingParts.push(event.data);
+          });
+          recorder.start(1000);
+
+          try {
+            audioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+          } catch {
+            audioContext = new AudioContext();
+          }
+          await audioContext.resume();
+          inputSampleRate = audioContext.sampleRate;
+          const source = audioContext.createMediaStreamSource(stream);
+          processor = audioContext.createScriptProcessor(4096, 1, 1);
+          silentGain = audioContext.createGain();
+          silentGain.gain.value = 0;
+          const samplesPerChunk = Math.round(audioContext.sampleRate * CHUNK_SECONDS);
+          processor.onaudioprocess = (event) => {
+            if (!capturing) return;
+            const input = event.inputBuffer.getChannelData(0);
+            for (let i = 0; i < input.length; i++) sampleBuffer.push(input[i]);
+            while (sampleBuffer.length >= samplesPerChunk) {
+              const chunk = Float32Array.from(sampleBuffer.splice(0, samplesPerChunk));
+              setValue("chunk", { pcm: encodePcm(chunk) });
+            }
+          };
+          source.connect(processor);
+          processor.connect(silentGain);
+          silentGain.connect(audioContext.destination);
+
+          capturing = true;
+          setValue("started");
+          $("stop").disabled = false;
+          $("status").textContent = "Mendengarkan. Transkrip akan tampil di halaman.";
+        } catch (error) {
+          stopTracks();
+          if (recorder && recorder.state !== "inactive") recorder.stop();
+          recorder = null;
+          $("start").disabled = false;
+          $("status").textContent = `Mikrofon tidak dapat dimulai: ${String(error)}`;
+          setValue("error", { message: String(error) });
+        }
+      }
+
+      async function finishCapture() {
+        $("stop").disabled = true;
+        $("status").textContent = "Menyimpan rekaman...";
+        capturing = false;
+
+        const finalSamples = sampleBuffer.length
+          ? encodePcm(Float32Array.from(sampleBuffer))
+          : "";
+        sampleBuffer = [];
+        if (processor) processor.disconnect();
+        processor = null;
+        if (silentGain) silentGain.disconnect();
+        silentGain = null;
+        if (audioContext && audioContext.state !== "closed") await audioContext.close();
+        audioContext = null;
+
+        const stopped = new Promise((resolve, reject) => {
+          recorder.addEventListener("stop", resolve, { once: true });
+          recorder.addEventListener("error", (event) => reject(event.error), { once: true });
+        });
+        recorder.stop();
+        try {
+          await stopped;
+          const blob = new Blob(recordingParts, { type: recorder.mimeType || "audio/webm" });
+          const audioBytes = new Uint8Array(await blob.arrayBuffer());
+          const filename = blob.type.includes("mp4")
+            ? "presentation.mp4"
+            : blob.type.includes("ogg")
+              ? "presentation.ogg"
+              : "presentation.webm";
+          stopTracks();
+          setValue("stopped", {
+            pcm: finalSamples,
+            filename,
+            audio_base64: bytesToBase64(audioBytes),
+          });
+          $("status").textContent = "Rekaman tersimpan. Menyusun analisis akhir...";
+          $("start").disabled = false;
+        } catch (error) {
+          stopTracks();
+          $("status").textContent = `Rekaman gagal disimpan: ${String(error)}`;
+          setValue("error", { message: String(error) });
+          $("start").disabled = false;
+        }
+      }
+
+      $("start").addEventListener("click", startCapture);
+      $("stop").addEventListener("click", finishCapture);
+      window.addEventListener("pagehide", () => {
+        if (capturing) setValue("aborted");
+        stopTracks();
+      });
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "streamlit:render") {
+          language = event.data.args?.language || language;
+          setFrameHeight();
+        }
+      });
+
+      function setFrameHeight() {
+        send("streamlit:setFrameHeight", {
+          height: Math.ceil(document.querySelector(".panel").getBoundingClientRect().height) + 12,
+        });
+      }
+
+      new ResizeObserver(setFrameHeight).observe(document.querySelector(".panel"));
+      send("streamlit:componentReady", { apiVersion: 1 });
+      setFrameHeight();
+    </script>
+  </body>
+</html>

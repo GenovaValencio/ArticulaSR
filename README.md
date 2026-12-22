@@ -66,9 +66,9 @@ python -m app.app
 ```
 Buka `http://127.0.0.1:5000` di browser.
 
-## 5. Versi Streamlit gratis (audio unggahan + kamera live)
+## 5. Versi Streamlit gratis (mikrofon live + kamera live)
 
-Aplikasi alternatif Streamlit berada di `streamlit_app/streamlit_app.py`. Versi ini mendukung rekaman/unggahan audio, naskah latihan, dan analisis kamera live di browser. Video tidak dikirim ke server; hanya ringkasan metrik visual yang dipakai untuk skor. Transkripsi mikrofon langsung dari versi Flask tidak tersedia di Streamlit.
+Aplikasi alternatif Streamlit berada di `streamlit_app/streamlit_app.py`. Versi ini mendukung transkripsi mikrofon live, rekaman/unggahan audio, naskah latihan, dan analisis kamera live di browser. Audio dikirim ke server untuk transkripsi live dan penilaian akhir; video tidak dikirim ke server, hanya ringkasan metrik visual.
 
 Untuk deploy gratis ke Streamlit Community Cloud:
 
