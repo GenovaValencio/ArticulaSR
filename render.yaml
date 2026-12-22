@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: articula-sr
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --worker-class gthread --threads 8 --bind 0.0.0.0:$PORT app.app:app
+    healthCheckPath: /health
+    envVars:
+      - key: WHISPER_MODEL
+        value: tiny
+      - key: ASR_DEVICE
+        value: cpu
+      - key: WHISPER_COMPUTE
+        value: int8

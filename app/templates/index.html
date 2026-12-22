@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Articula</title>
+  <meta name="theme-color" content="#030C22">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sapphire: #043B98;
+      --ocean:    #00C9F1; 
+      --jade:     #7DF37B;
+
+      --bg:    #030C22;                    
+      --card:  #08193F;
+      --line:  #17306B;
+      --ink:   #F4F8FF;
+      --mute:  #9FB3D9;
+      --acc:   var(--jade);                 
+      --acc2:  var(--ocean);             
+      --on-acc:#04122E;                    
+      --ok:    var(--jade);
+      --warn:  #FFB020;
+      --bad:   #FF5C6C;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--ink);
+      font: 16px/1.6 "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(900px 520px at 85% -8%, rgba(4,59,152,.75), transparent 62%),
+        radial-gradient(700px 420px at -5% 8%, rgba(0,201,241,.14), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+    }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1, h3 { font-weight: 700; letter-spacing: -0.02em; }
+    h1 { margin: 0 0 4px; font-size: clamp(32px, 6vw, 48px); line-height: 1.1; }
+    .hl { color: var(--jade); }                        
+    .sub { color: var(--mute); margin: 0 0 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 16px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    button, select { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: #0C2150; color: var(--ink); cursor: pointer; transition: border-color .15s, transform .15s; }
+    button:hover:not(:disabled), select:hover { border-color: var(--ocean); }
+    button.primary { background: var(--jade); color: var(--on-acc); border-color: var(--jade); font-weight: 700; }
+    button.primary:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--jade); box-shadow: 0 8px 24px -8px rgba(125,243,123,.55); }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    label { cursor: pointer; }
+    input[type=checkbox] { accent-color: var(--jade); }
+    input[type=file] { color: var(--mute); font: inherit; font-size: 14px; }
+    input[type=file]::file-selector-button { font: inherit; padding: 8px 12px; margin-right: 10px; border-radius: 8px; border: 1px solid var(--line); background: #0C2150; color: var(--ink); cursor: pointer; }
+    #status { color: var(--mute); margin-top: 10px; min-height: 1.5em; }
+    .rec { color: var(--bad); font-weight: 600; }
+    video { width: 100%; max-width: 420px; border-radius: 14px; background: #000; display:block; margin-top: 12px; border: 1px solid var(--line); }
+    #preview { transform: scaleX(-1); }            
+    #faceInfo { font-size: 14px; color: var(--mute); margin-top: 6px; }
+    .score { font-size: 56px; font-weight: 700; line-height: 1; color: var(--jade); letter-spacing: -0.03em; }
+    table { width:100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align:left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+    th { color: var(--mute); font-weight: 600; }
+    .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+    .bar > i { display:block; height:100%; background: linear-gradient(90deg, var(--ocean), var(--jade)); }
+    ul { margin: 6px 0 0 20px; padding: 0; }
+    .note { color: var(--warn); font-size: 14px; }
+    .small { color: var(--mute); font-size: 13px; }
+    #transcript { white-space: pre-wrap; color: var(--mute); }
+    .hidden { display:none; }
+    textarea { width:100%; min-height: 90px; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+    textarea:focus, select:focus-visible, button:focus-visible { outline: 2px solid var(--ocean); outline-offset: 2px; }
+    details summary { cursor: pointer; color: var(--mute); }
+    .chips { display:flex; gap:10px; flex-wrap:wrap; margin: 8px 0 12px; }
+    .chip { border:1px solid var(--line); background: rgba(4,59,152,.18); border-radius:12px; padding:6px 12px; min-width: 96px; }
+    .chip b { display:block; font-size: 22px; line-height:1.2; }
+    .chip span { font-size: 12px; color: var(--mute); }
+    #liveBox { min-height: 120px; max-height: 260px; overflow-y:auto; padding: 12px; border:1px solid var(--line); border-radius: 12px; font-size: 18px; line-height: 1.7; background: rgba(3,12,34,.55); }
+    #liveBox .partial { color: var(--mute); font-style: italic; }
+    #scriptView { margin: 8px 0; padding: 12px; border:1px dashed var(--line); border-radius: 12px; font-size: 18px; line-height: 2; }
+    .w-ok { color: var(--ok); }
+    .w-sub { background: rgba(255,92,108,.18); color: var(--bad); border-radius: 4px; padding: 0 4px; }
+    .w-sub small { font-size: 11px; opacity:.85; }
+    .w-del { color: var(--warn); text-decoration: line-through; }
+    .w-ins { color: var(--mute); font-style: italic; }
+    .w-pending { color: var(--mute); opacity: .6; }
+    #liveHint { font-weight: 600; margin-top: 8px; color: var(--ocean); }
+    .legend { font-size: 12px; color: var(--mute); }
+    code { background: #0C2150; padding: 1px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body data-live="{{ 'true' if live_available else 'false' }}">
+<main>
+  <h1><span class="hl">Articula</span></h1>
+  <p class="sub">Rekam atau unggah presentasi Anda. Model ASR: <b>{{ asr_model }}</b>.</p>
+
+  <div class="card">
+    <div class="row">
+      <select id="lang"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
+      <label><input type="checkbox" id="useCam" checked> Gunakan kamera</label>
+      <button id="recBtn">🎤 Mulai rekam</button>
+      <button id="stopBtn" disabled>■ Stop</button>
+      <span>atau</span>
+      <input type="file" id="file" accept="audio/*,video/*">
+    </div>
+
+    <div id="camBox" class="hidden">
+      <video id="preview" muted playsinline autoplay></video>
+      <div id="faceInfo"></div>
+    </div>
+    <video id="player" controls playsinline class="hidden"></video>
+
+    <details id="scriptBox" style="margin-top:12px">
+      <summary>Naskah latihan (opsional) - untuk menandai kata yang salah/terlewat secara langsung</summary>
+      <textarea id="script" placeholder="Tempel naskah presentasi di sini lalu bacakan. Tanpa naskah, Anda tetap melihat transkripsi langsung."></textarea>
+    </details>
+
+    <div class="row" style="margin-top:12px"><button id="analyzeBtn" class="primary" disabled>Nilai presentasi</button></div>
+    <div id="status"></div>
+    <p class="small" style="margin-bottom:0">Privasi: video diproses di browser Anda dan <b>tidak diunggah</b>. Yang dikirim ke server lokal hanya audio dan ringkasan angka deteksi wajah.</p>
+  </div>
+
+  <div class="card" id="liveCard">
+    <h3 style="margin-top:0">Transkripsi langsung <small style="color:var(--mute);font-weight:400">(model: {{ live_model }})</small></h3>
+    {% if not live_available %}<p class="note">Fitur ini belum aktif: jalankan <code>pip install flask-socketio simple-websocket</code> lalu mulai ulang server.</p>{% endif %}
+    <div class="chips">
+      <div class="chip"><b id="cS">-</b><span>Salah ucap (substitusi)</span></div>
+      <div class="chip"><b id="cD">-</b><span>Terlewat (deletion)</span></div>
+      <div class="chip"><b id="cI">-</b><span>Tambahan (insersi)</span></div>
+      <div class="chip"><b id="cWer">-</b><span>Kata bermasalah</span></div>
+      <div class="chip"><b id="cWpm">-</b><span>Kecepatan (kata/menit)</span></div>
+    </div>
+    <div id="scriptView" class="hidden"></div>
+    <div id="liveBox"><span class="small">Klik "Mulai rekam" lalu bicara. Teks akan muncul beberapa detik setelah Anda mengucapkannya.</span></div>
+    <div id="liveHint"></div>
+    <div id="liveNote" class="small"></div>
+    <p class="legend">Naskah: <span class="w-ok">hijau</span> = tepat, <span class="w-sub">merah</span> = salah ucap (kata yang terdengar di kurung),
+      <span class="w-del">oranye coret</span> = terlewat, <span class="w-ins">abu miring</span> = kata tambahan.
+      Kesalahan bisa juga berasal dari mikrofon/noise atau keterbatasan model, bukan hanya cara bicara Anda.</p>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><div class="score"><span id="total">-</span><small style="font-size:20px;color:var(--mute)">/100</small></div><div id="grade"></div></div>
+        <div id="meta" style="color:var(--mute);font-size:14px;text-align:right"></div>
+      </div>
+      <div id="warnings" class="note"></div>
+      <table><thead><tr><th>Aspek</th><th>Nilai</th><th>Target</th><th style="width:30%">Skor</th></tr></thead><tbody id="comps"></tbody></table>
+      <p id="visualInfo" class="small"></p>
+    </div>
+
+    <div class="card"><h3 style="margin-top:0">Transkrip</h3><div id="transcript"></div></div>
+  </div>
+</main>
+
+{% if live_available %}<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>{% endif %}
+<script src="{{ url_for('static', filename='pose.js') }}"></script>
+<script src="{{ url_for('static', filename='align.js') }}"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const MP_VERSION = "0.10.14";
+  const MP_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/vision_bundle.mjs`;
+  const MP_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`;
+  const MP_MODEL_REMOTE = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+  const MP_MODEL_LOCAL = "/static/models/face_landmarker.task";   
+  const SAMPLE_MS = 200;
+
+  const LIVE_AVAILABLE = document.body.dataset.live === "true";  
+  const NAMES = { pace: "Kecepatan bicara", fillers: "Kata pengisi", pauses: "Jeda panjang",
+                  clarity: "Kejelasan (proksi)", eye_contact: "Kontak kamera (proksi)",
+                  script_accuracy: "Ketepatan naskah" };
+
+  const socket = (LIVE_AVAILABLE && typeof io !== "undefined") ? io() : null;
+  let audioCtx = null, workletNode = null, liveOn = false;
+  let liveFinals = [], livePartial = "";
+
+  function liveNote(t) { $("liveNote").textContent = t || ""; }
+
+  async function startAudioCapture() {
+    liveFinals = []; livePartial = ""; renderLive();
+    try {
+      try { audioCtx = new AudioContext({ sampleRate: 16000 }); } catch (_) { audioCtx = new AudioContext(); }
+      await audioCtx.resume();
+      await audioCtx.audioWorklet.addModule("/static/pcm-worklet.js");
+      if (socket) socket.emit("live_start", { language: $("lang").value });
+      const src = audioCtx.createMediaStreamSource(micStream);
+      workletNode = new AudioWorkletNode(audioCtx, "pcm-capture");
+      workletNode.port.onmessage = (e) => {
+        if (liveOn && socket && socket.connected) socket.emit("audio", e.data);
+      };
+      src.connect(workletNode);
+      workletNode.connect(audioCtx.destination);
+      if (socket) {
+        liveOn = true;
+        liveNote("Menyiapkan transkripsi langsung...");
+      } else {
+        liveNote(LIVE_AVAILABLE ? "Socket.IO gagal dimuat (cek internet); transkripsi langsung tidak aktif." : "");
+      }
+    } catch (e) {
+      console.error(e); liveOn = false;
+      liveNote("Transkripsi langsung tidak bisa dimulai: " + e.message);
+    }
+  }
+
+  function stopAudioCapture() {
+    const wasLive = liveOn;
+    liveOn = false;
+    try { if (workletNode) workletNode.disconnect(); } catch (_) {}
+    try { if (audioCtx) audioCtx.close(); } catch (_) {}
+    workletNode = null;
+    audioCtx = null;
+    if (wasLive && socket) socket.emit("live_stop");
+  }
+
+  if (socket) {
+    socket.on("live", (ev) => {
+      if (ev.type === "loading") liveNote("Memuat model transkripsi langsung (pertama kali bisa beberapa menit)...");
+      else if (ev.type === "ready") liveNote("Mendengarkan... teks muncul beberapa detik setelah Anda bicara.");
+      else if (ev.type === "partial") { livePartial = ev.text; renderLive(); }
+      else if (ev.type === "final") { liveFinals.push({ text: ev.text, start: ev.audio_start, end: ev.audio_end }); livePartial = ""; renderLive(); }
+      else if (ev.type === "lag") liveNote(`Server tertinggal ${ev.buffered_sec} detik. Gunakan LIVE_ASR_MODEL yang lebih kecil (tiny/base) di .env.`);
+      else if (ev.type === "error") liveNote("Error transkripsi: " + ev.message);
+      else if (ev.type === "stopped") { livePartial = ""; renderLive(); liveNote("Transkripsi langsung selesai."); }
+    });
+    socket.on("disconnect", () => { if (liveOn) liveNote("Koneksi ke server terputus."); });
+  }
+
+  function span(cls, text, sub) {
+    const e = document.createElement("span");
+    e.className = cls; e.textContent = text + " ";
+    if (sub) { const sm = document.createElement("small"); sm.textContent = "(" + sub + ") "; e.insertBefore(sm, null); e.title = "terdengar: " + sub; }
+    return e;
+  }
+
+  function renderLive() {
+    const box = $("liveBox");
+    box.textContent = "";
+    const finalText = liveFinals.map((f) => f.text).join(" ");
+    if (!finalText && !livePartial) {
+      const h = document.createElement("span"); h.className = "small";
+      h.textContent = "Klik \"Mulai rekam\" lalu bicara. Teks akan muncul beberapa detik setelah Anda mengucapkannya.";
+      box.appendChild(h);
+    } else {
+      box.appendChild(document.createTextNode(finalText + (finalText && livePartial ? " " : "")));
+      if (livePartial) { const p = document.createElement("span"); p.className = "partial"; p.textContent = livePartial; box.appendChild(p); }
+    }
+    box.scrollTop = box.scrollHeight;
+
+    const speakSec = liveFinals.reduce((a, f) => a + Math.max(f.end - f.start, 0), 0);
+    const nWords = Align.words(finalText).length;
+    const wpm = speakSec >= 5 ? nWords / speakSec * 60 : null;
+    $("cWpm").textContent = wpm === null ? "-" : Math.round(wpm);
+
+    const script = $("script").value;
+    const view = $("scriptView");
+    const scriptWords = Align.words(script);
+    if (!scriptWords.length) {
+      view.classList.add("hidden");
+      ["cS", "cD", "cI", "cWer"].forEach((id) => ($(id).textContent = "-"));
+      $("liveHint").textContent = (finalText || livePartial) ? "Isi naskah (kolom 'Naskah latihan') untuk melihat kata yang salah/terlewat." : "";
+      return;
+    }
+    const hyp = Align.words((finalText + " " + livePartial).trim());
+    const r = Align.align(scriptWords, hyp);
+    view.classList.remove("hidden"); view.textContent = "";
+    r.ops.forEach((o) => {
+      if (o.t === "ok") view.appendChild(span("w-ok", o.ref));
+      else if (o.t === "sub") view.appendChild(span("w-sub", o.ref, o.hyp));
+      else if (o.t === "del") view.appendChild(span("w-del", o.ref));
+      else view.appendChild(span("w-ins", "+" + o.hyp));
+    });
+    scriptWords.slice(r.covered).forEach((w) => view.appendChild(span("w-pending", w)));
+
+    $("cS").textContent = r.S; $("cD").textContent = r.D; $("cI").textContent = r.I;
+    $("cWer").textContent = r.wer === null ? "-" : r.wer.toFixed(0) + "%";
+    $("liveHint").textContent = hintFor(r, wpm);
+  }
+
+  function hintFor(r, wpm) {
+    if (r.covered < 8) return "Mulai membaca naskah...";
+    const bad = (r.S + r.D) / r.covered;
+    const fast = wpm !== null && wpm > 170;
+    if (bad >= 0.25) {
+      if (r.D > r.S || fast) return "Banyak kata terlewat" + (fast ? " dan tempo tinggi" : "") + ": kemungkinan Anda terlalu cepat. Perlambat dan beri jeda.";
+      return "Banyak kata salah terdengar: kemungkinan artikulasi kurang jelas. Ucapkan tiap kata lebih tegas.";
+    }
+    if (bad >= 0.12) return "Beberapa kata meleset. Coba ucapkan lebih jelas" + (fast ? " dan kurangi kecepatan." : ".");
+    return fast ? "Kata sudah tepat, tetapi tempo cukup tinggi." : "Bagus: sebagian besar kata terbaca tepat.";
+  }
+
+  $("script").addEventListener("input", renderLive);
+
+  let analysisBlob = null, lastVisual = null;
+  let camStream = null, micStream = null, aRec = null, vRec = null, aChunks = [], vChunks = [];
+  let timer = null, recording = false, camActive = false;
+  let landmarker = null, landmarkerState = "idle"; 
+  let stats, prevAngles;
+
+  function resetStats() { stats = { total: 0, face: 0, facing: 0, motionSum: 0, motionN: 0 }; prevAngles = null; }
+  resetStats();
+
+  async function loadLandmarker() {
+    if (landmarkerState === "loading" || landmarkerState === "ready") return;
+    landmarkerState = "loading";
+    try {
+      const { FaceLandmarker, FilesetResolver } = await import(MP_BUNDLE);
+      const fileset = await FilesetResolver.forVisionTasks(MP_WASM);
+      let modelPath = MP_MODEL_REMOTE;
+      try { const h = await fetch(MP_MODEL_LOCAL, { method: "HEAD" }); if (h.ok) modelPath = MP_MODEL_LOCAL; } catch (_) {}
+      const make = (delegate) => FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: modelPath, delegate },
+        runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true,
+      });
+      try { landmarker = await make("GPU"); } catch (_) { landmarker = await make("CPU"); }
+      landmarkerState = "ready";
+    } catch (e) {
+      console.error("Gagal memuat deteksi wajah:", e);
+      landmarkerState = "failed";
+    }
+  }
+
+  function sampleFrame() {
+    const v = $("preview");
+    if (landmarkerState !== "ready" || v.readyState < 2) return;
+    let res;
+    try { res = landmarker.detectForVideo(v, performance.now()); } catch (e) { return; }
+    if (recording) stats.total++;
+    const m = res.facialTransformationMatrixes && res.facialTransformationMatrixes[0];
+    if (!res.faceLandmarks || !res.faceLandmarks.length || !m) {
+      prevAngles = null; $("faceInfo").textContent = "Wajah tidak terdeteksi - pastikan wajah terlihat dan cukup terang."; return;
+    }
+    const a = Pose.headAngles(m.data);
+    const facing = Pose.isFacing(a);
+    if (recording) {
+      stats.face++;
+      if (facing) stats.facing++;
+      if (prevAngles) { stats.motionSum += Math.hypot(a.yaw - prevAngles.yaw, a.pitch - prevAngles.pitch); stats.motionN++; }
+    }
+    prevAngles = a;
+    $("faceInfo").textContent = facing ? "Wajah terdeteksi - menghadap kamera" : "Wajah terdeteksi - kepala menoleh/menunduk";
+  }
+
+  async function startCamera() {
+    if (camStream) return;
+    $("camBox").classList.remove("hidden");
+    $("faceInfo").textContent = "Meminta izin kamera...";
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false,
+      });
+    } catch (e) {
+      camStream = null;
+      $("faceInfo").textContent = "Kamera tidak tersedia/ditolak (" + e.message + "). Anda tetap bisa merekam audio saja.";
+      return;
+    }
+    $("preview").srcObject = camStream;
+    $("faceInfo").textContent = "Memuat model deteksi wajah...";
+    loadLandmarker().then(() => {
+      if (landmarkerState === "failed") $("faceInfo").textContent = "Deteksi wajah tidak tersedia (cek internet). Video tetap tampil dan direkam.";
+    });
+    if (!timer) timer = setInterval(sampleFrame, SAMPLE_MS);
+  }
+
+  function stopCamera() {
+    clearInterval(timer); timer = null;
+    if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+    $("preview").srcObject = null;
+    $("camBox").classList.add("hidden");
+  }
+
+  $("useCam").onchange = () => { $("useCam").checked ? startCamera() : stopCamera(); };
+  if ($("useCam").checked) startCamera();
+
+  function setBlob(blob, name, playBlob) {
+    analysisBlob = blob; analysisBlob.__name = name;
+    const p = $("player");
+    p.src = URL.createObjectURL(playBlob || blob);
+    p.classList.remove("hidden");
+    $("analyzeBtn").disabled = false;
+  }
+
+  function stopRec(rec, chunks) {
+    return new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType })); rec.stop(); });
+  }
+
+  async function resampleToWav16k(audioBlob) {
+    const arrayBuf = await audioBlob.arrayBuffer();
+    const tmpCtx = new AudioContext();
+    const decoded = await tmpCtx.decodeAudioData(arrayBuf);
+    await tmpCtx.close();
+
+    const targetRate = 16000;
+    const frameCount = Math.ceil(decoded.duration * targetRate);
+    const offline = new OfflineAudioContext(1, frameCount, targetRate);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start(0);
+
+    const rendered = await offline.startRendering();
+    const samples = rendered.getChannelData(0);
+
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE");
+    str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, targetRate, true); v.setUint32(28, targetRate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, samples.length * 2, true);
+
+    let off = 44;
+    for (let i = 0; i < samples.length; i++, off += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+
+  $("recBtn").onclick = async () => {
+    $("status").textContent = "";
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) { $("status").textContent = "Tidak bisa mengakses mikrofon: " + e.message; return; }
+
+    camActive = !!camStream && camStream.getVideoTracks().some((t) => t.readyState === "live");
+    aChunks = []; vChunks = []; resetStats(); lastVisual = null;
+
+    aRec = new MediaRecorder(micStream);
+    aRec.ondataavailable = (e) => aChunks.push(e.data);
+    aRec.start();
+    vRec = null;
+    if (camActive) {
+      const combined = new MediaStream([...camStream.getVideoTracks(), ...micStream.getAudioTracks()]);
+      vRec = new MediaRecorder(combined);
+      vRec.ondataavailable = (e) => vChunks.push(e.data);
+      vRec.start();
+    }
+    recording = true;
+    await startAudioCapture();
+    $("player").classList.add("hidden");
+    $("recBtn").disabled = true; $("stopBtn").disabled = false; $("analyzeBtn").disabled = true; $("useCam").disabled = true;
+    $("status").innerHTML = '<span class="rec">● Merekam...</span>';
+  };
+
+  $("stopBtn").onclick = async () => {
+    $("stopBtn").disabled = true;
+    recording = false;
+    stopAudioCapture();
+    const [audioBlob, videoBlob] = await Promise.all([stopRec(aRec, aChunks), vRec ? stopRec(vRec, vChunks) : null]);
+    micStream.getTracks().forEach((t) => t.stop());  
+
+    let msg = "Rekaman siap dinilai.";
+    if (camActive) {
+      if (landmarkerState === "ready" && stats.total >= 20) {
+        lastVisual = { frames_total: stats.total, frames_face: stats.face, frames_facing: stats.facing,
+                       head_motion_deg: stats.motionN ? stats.motionSum / stats.motionN : 0 };
+      } else {
+        msg += landmarkerState === "ready" ? " Rekaman terlalu pendek untuk analisis visual."
+                                           : " Deteksi wajah tidak aktif, hanya audio yang dinilai.";
+      }
+    }
+    let finalAudioBlob = audioBlob;
+    let fname = "rekaman" + ((audioBlob.type || "").includes("mp4") ? ".mp4" : ".webm");
+    try {
+      finalAudioBlob = await resampleToWav16k(audioBlob);
+      fname = "rekaman.wav";
+    } catch (e) {
+      console.warn("Fallback ke audio asli:", e);
+    }
+    setBlob(finalAudioBlob, fname, videoBlob || finalAudioBlob);
+    $("recBtn").disabled = false; $("useCam").disabled = false;
+    $("status").textContent = msg;
+  };
+
+  $("file").onchange = (e) => {
+    const f = e.target.files[0];
+    if (f) { lastVisual = null; setBlob(f, f.name); $("status").textContent = "File siap dinilai: " + f.name + " (tanpa analisis visual)."; }
+  };
+
+  $("analyzeBtn").onclick = async () => {
+    $("analyzeBtn").disabled = true;
+    $("status").textContent = "Menganalisis... (rekaman panjang bisa memakan waktu beberapa menit di CPU)";
+    const fd = new FormData();
+    fd.append("audio", analysisBlob, analysisBlob.__name || "audio.wav");
+    fd.append("language", $("lang").value);
+    if (lastVisual) fd.append("visual", JSON.stringify(lastVisual));
+    if ($("script").value.trim()) fd.append("script", $("script").value);
+    try {
+      const res = await fetch("/analyze", { method: "POST", body: fd });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "Gagal");
+      render(d);
+      $("status").textContent = "Selesai.";
+    } catch (e) { $("status").textContent = "Error: " + e.message; }
+    $("analyzeBtn").disabled = false;
+  };
+
+  function render(d) {
+    $("result").classList.remove("hidden");
+    $("total").textContent = d.score.total ?? "-";
+    $("grade").textContent = d.score.grade;
+    $("meta").textContent = `${d.metrics.n_words || 0} kata - ${d.audio_seconds} dtk audio - ASR ${d.asr_seconds} dtk`;
+    $("warnings").textContent = (d.score.warnings || []).join(" ");
+    const tb = $("comps"); tb.innerHTML = "";
+    Object.entries(d.score.components || {}).forEach(([k, c]) => {
+      const tr = document.createElement("tr");
+      [NAMES[k] || k, `${c.value} ${c.unit}`, c.target].forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.appendChild(td); });
+      const td = document.createElement("td");
+      td.innerHTML = '<div class="bar"><i></i></div>';
+      td.querySelector("i").style.width = c.score + "%";
+      const s = document.createElement("small"); s.textContent = c.score + "/100"; td.appendChild(s);
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+    const v = d.metrics.visual;
+    $("visualInfo").textContent = v
+      ? `Visual: wajah terdeteksi ${v.face_visible_pct}% waktu, kepala menghadap kamera ${v.facing_camera_pct}%, gerak kepala rata-rata ${v.head_motion_deg} derajat per sampel. Ini proksi arah kepala, bukan pelacakan pandangan mata.`
+      : "Analisis visual tidak dipakai pada penilaian ini (kamera nonaktif, file diunggah, atau data tidak cukup).";
+    const sc = d.metrics.script;
+    if (sc) $("visualInfo").textContent += ` Naskah: ${sc.substitutions} salah ucap, ${sc.deletions} terlewat, ${sc.insertions} tambahan (cakupan ${sc.coverage_pct}%).`;
+    $("transcript").textContent = d.transcript;
+  }
+</script>
+</body>
+</html>

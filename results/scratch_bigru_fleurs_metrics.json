@@ -1,0 +1,25 @@
+{
+  "name": "scratch_bigru_fleurs",
+  "model": "models/asr_scratch_id.pt",
+  "dataset": "fleurs:id_id+en_us/test",
+  "trained_from_scratch": true,
+  "n_utterances": 500,
+  "n_ref_words": 10885,
+  "wer": 92.05,
+  "wer_ci95": [
+    90.79,
+    93.38
+  ],
+  "cer": 40.13,
+  "cer_ci95": [
+    38.96,
+    41.36
+  ],
+  "real_time_factor": 0.017,
+  "settings": {
+    "device": "cpu",
+    "decoding": "greedy_ctc",
+    "seed": 0
+  },
+  "date": "2026-12-14T09:16:48"
+}

@@ -1,0 +1,162 @@
+{
+  "trained_from_scratch": true,
+  "architecture": "Conv2D-Subsampling + BiGRU + CTC",
+  "datasets": [
+    "fleurs:en_us"
+  ],
+  "epochs": 25,
+  "train_utterances": 2602,
+  "best_dev_cer": 50.93,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 3.0717,
+      "dev_wer": 100.0,
+      "dev_cer": 99.27
+    },
+    {
+      "epoch": 2,
+      "loss": 2.8858,
+      "dev_wer": 99.95,
+      "dev_cer": 88.62
+    },
+    {
+      "epoch": 3,
+      "loss": 2.5761,
+      "dev_wer": 100.19,
+      "dev_cer": 62.09
+    },
+    {
+      "epoch": 4,
+      "loss": 2.2471,
+      "dev_wer": 96.82,
+      "dev_cer": 58.25
+    },
+    {
+      "epoch": 5,
+      "loss": 2.0072,
+      "dev_wer": 102.48,
+      "dev_cer": 53.68
+    },
+    {
+      "epoch": 6,
+      "loss": 1.8056,
+      "dev_wer": 98.16,
+      "dev_cer": 52.8
+    },
+    {
+      "epoch": 7,
+      "loss": 1.6138,
+      "dev_wer": 96.2,
+      "dev_cer": 53.18
+    },
+    {
+      "epoch": 8,
+      "loss": 1.4352,
+      "dev_wer": 101.4,
+      "dev_cer": 51.92
+    },
+    {
+      "epoch": 9,
+      "loss": 1.2852,
+      "dev_wer": 94.93,
+      "dev_cer": 51.2
+    },
+    {
+      "epoch": 10,
+      "loss": 1.1456,
+      "dev_wer": 97.15,
+      "dev_cer": 51.31
+    },
+    {
+      "epoch": 11,
+      "loss": 1.0294,
+      "dev_wer": 96.98,
+      "dev_cer": 51.08
+    },
+    {
+      "epoch": 12,
+      "loss": 0.9268,
+      "dev_wer": 97.44,
+      "dev_cer": 51.13
+    },
+    {
+      "epoch": 13,
+      "loss": 0.8504,
+      "dev_wer": 98.24,
+      "dev_cer": 51.17
+    },
+    {
+      "epoch": 14,
+      "loss": 0.7797,
+      "dev_wer": 95.57,
+      "dev_cer": 51.33
+    },
+    {
+      "epoch": 15,
+      "loss": 0.722,
+      "dev_wer": 97.17,
+      "dev_cer": 51.29
+    },
+    {
+      "epoch": 16,
+      "loss": 0.6042,
+      "dev_wer": 95.96,
+      "dev_cer": 50.93
+    },
+    {
+      "epoch": 17,
+      "loss": 0.5296,
+      "dev_wer": 96.47,
+      "dev_cer": 51.07
+    },
+    {
+      "epoch": 18,
+      "loss": 0.493,
+      "dev_wer": 96.49,
+      "dev_cer": 51.08
+    },
+    {
+      "epoch": 19,
+      "loss": 0.4639,
+      "dev_wer": 97.52,
+      "dev_cer": 51.13
+    },
+    {
+      "epoch": 20,
+      "loss": 0.4435,
+      "dev_wer": 95.8,
+      "dev_cer": 51.4
+    },
+    {
+      "epoch": 21,
+      "loss": 0.4049,
+      "dev_wer": 97.11,
+      "dev_cer": 51.12
+    },
+    {
+      "epoch": 22,
+      "loss": 0.3776,
+      "dev_wer": 96.43,
+      "dev_cer": 51.27
+    },
+    {
+      "epoch": 23,
+      "loss": 0.3618,
+      "dev_wer": 97.85,
+      "dev_cer": 51.46
+    },
+    {
+      "epoch": 24,
+      "loss": 0.35,
+      "dev_wer": 96.61,
+      "dev_cer": 51.45
+    },
+    {
+      "epoch": 25,
+      "loss": 0.3329,
+      "dev_wer": 97.4,
+      "dev_cer": 51.29
+    }
+  ]
+}

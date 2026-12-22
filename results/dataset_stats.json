@@ -1,0 +1,31 @@
+{
+  "train": {
+    "clips": 2602,
+    "speakers_or_ids": 1476,
+    "words_per_sentence_mean": 21.07,
+    "words_per_sentence_p50": 20.0,
+    "words_per_sentence_p95": 34.0
+  },
+  "dev": {
+    "clips": 394,
+    "speakers_or_ids": 150,
+    "words_per_sentence_mean": 20.69,
+    "words_per_sentence_p50": 20.0,
+    "words_per_sentence_p95": 32.0
+  },
+  "test": {
+    "clips": 647,
+    "speakers_or_ids": 350,
+    "words_per_sentence_mean": 22.18,
+    "words_per_sentence_p50": 21.0,
+    "words_per_sentence_p95": 35.0
+  },
+  "leakage_check": {
+    "id_overlap_train_dev": 0,
+    "sentence_overlap_train_dev": 0,
+    "id_overlap_train_test": 0,
+    "sentence_overlap_train_test": 0,
+    "id_overlap_dev_test": 0,
+    "sentence_overlap_dev_test": 0
+  }
+}

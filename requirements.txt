@@ -1,0 +1,10 @@
+flask
+flask-socketio
+simple-websocket
+numpy
+torch
+librosa
+python-dotenv
+matplotlib
+faster-whisper
+gunicorn

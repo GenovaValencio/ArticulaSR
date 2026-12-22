@@ -1,0 +1,2 @@
+# Dependensi training dari nol (GPU Colab / lokal)
+-r requirements.txt
