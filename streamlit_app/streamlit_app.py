@@ -1,5 +1,6 @@
 import base64
 import queue
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -7,6 +8,10 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 from faster_whisper import WhisperModel
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from src.align import script_metrics
 from src.live import LiveManager
