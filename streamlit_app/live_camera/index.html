@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: transparent;
+        color: #e5e7eb;
+      }
+      .panel {
+        display: grid;
+        gap: 0.65rem;
+      }
+      video {
+        width: min(100%, 640px);
+        aspect-ratio: 4 / 3;
+        background: #111827;
+        border-radius: 0.65rem;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+      button {
+        border: 1px solid #4b5563;
+        border-radius: 0.5rem;
+        padding: 0.55rem 0.85rem;
+        background: #172554;
+        color: white;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+      #status, #faceInfo {
+        min-height: 1.25rem;
+        margin: 0;
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <video id="preview" autoplay playsinline muted></video>
+      <div class="controls">
+        <button id="start">Mulai kamera</button>
+        <button id="stop" disabled>Selesai &amp; simpan sampel</button>
+        <button id="clear" disabled>Hapus sampel</button>
+      </div>
+      <p id="status" role="status">Kamera belum aktif.</p>
+      <p id="faceInfo"></p>
+    </main>
+    <script type="module">
+      const MP_VERSION = "0.10.14";
+      const MP_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/vision_bundle.mjs`;
+      const MP_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`;
+      const MP_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+      const SAMPLE_MS = 200;
+
+      const $ = (id) => document.getElementById(id);
+      const send = (type, payload = {}) => {
+        window.parent.postMessage(
+          { isStreamlitMessage: true, type, ...payload },
+          "*",
+        );
+      };
+
+      let stream = null;
+      let landmarker = null;
+      let sampleTimer = null;
+      let capturing = false;
+      let stats = emptyStats();
+      let previousAngles = null;
+
+      function emptyStats() {
+        return { total: 0, face: 0, facing: 0, motionSum: 0, motionN: 0 };
+      }
+
+      function matrixValue(data, row, column) {
+        const values = Array.from(data);
+        const rowMajor =
+          Math.abs(values[12]) < 1e-6 &&
+          Math.abs(values[13]) < 1e-6 &&
+          Math.abs(values[14]) < 1e-6 &&
+          Math.abs(values[15] - 1) < 1e-6;
+        return values[rowMajor ? row * 4 + column : column * 4 + row];
+      }
+
+      function headAngles(data) {
+        const r = (row, column) => matrixValue(data, row, column);
+        const degrees = 180 / Math.PI;
+        return {
+          pitch: Math.atan2(r(2, 1), r(2, 2)) * degrees,
+          yaw: Math.atan2(-r(2, 0), Math.sqrt(r(2, 1) ** 2 + r(2, 2) ** 2)) * degrees,
+        };
+      }
+
+      function isFacingCamera(angles) {
+        return Math.abs(angles.yaw) <= 25 && Math.abs(angles.pitch) <= 25;
+      }
+
+      async function loadLandmarker() {
+        const { FaceLandmarker, FilesetResolver } = await import(MP_BUNDLE);
+        const fileset = await FilesetResolver.forVisionTasks(MP_WASM);
+        const create = (delegate) =>
+          FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: MP_MODEL, delegate },
+            runningMode: "VIDEO",
+            numFaces: 1,
+            outputFacialTransformationMatrixes: true,
+          });
+
+        try {
+          return await create("GPU");
+        } catch {
+          return create("CPU");
+        }
+      }
+
+      function sampleFrame() {
+        if (!capturing || !landmarker || $("preview").readyState < 2) return;
+
+        let result;
+        try {
+          result = landmarker.detectForVideo($("preview"), performance.now());
+        } catch (error) {
+          stopTracks();
+          $("status").textContent = `Deteksi kamera gagal: ${String(error)}`;
+          return;
+        }
+
+        stats.total++;
+        const matrix = result.facialTransformationMatrixes?.[0];
+        if (!result.faceLandmarks?.length || !matrix) {
+          previousAngles = null;
+          $("faceInfo").textContent = "Wajah tidak terdeteksi; periksa pencahayaan dan posisi.";
+          return;
+        }
+
+        const angles = headAngles(matrix.data);
+        const facing = isFacingCamera(angles);
+        stats.face++;
+        if (facing) stats.facing++;
+        if (previousAngles) {
+          stats.motionSum += Math.hypot(
+            angles.yaw - previousAngles.yaw,
+            angles.pitch - previousAngles.pitch,
+          );
+          stats.motionN++;
+        }
+        previousAngles = angles;
+        $("faceInfo").textContent = facing
+          ? "Wajah terdeteksi — kepala menghadap kamera."
+          : "Wajah terdeteksi — kepala menoleh atau menunduk.";
+      }
+
+      function stopTracks() {
+        if (sampleTimer) window.clearInterval(sampleTimer);
+        sampleTimer = null;
+        capturing = false;
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          stream = null;
+        }
+        $("preview").srcObject = null;
+        $("start").disabled = false;
+        $("stop").disabled = true;
+      }
+
+      async function startCamera() {
+        $("start").disabled = true;
+        send("streamlit:setComponentValue", { dataType: "json", value: null });
+        $("status").textContent = "Meminta izin kamera...";
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+            audio: false,
+          });
+          $("preview").srcObject = stream;
+          await $("preview").play();
+          $("status").textContent = "Memuat deteksi wajah...";
+          landmarker ||= await loadLandmarker();
+          stats = emptyStats();
+          previousAngles = null;
+          capturing = true;
+          sampleTimer = window.setInterval(sampleFrame, SAMPLE_MS);
+          $("status").textContent = "Kamera aktif. Selesaikan sampel setelah presentasi.";
+          $("faceInfo").textContent = "Pemrosesan wajah berlangsung di browser.";
+          $("stop").disabled = false;
+          $("clear").disabled = true;
+        } catch (error) {
+          stopTracks();
+          $("status").textContent = `Kamera tidak dapat dimulai: ${error.message}`;
+        }
+      }
+
+      function finishCapture() {
+        capturing = false;
+        if (sampleTimer) window.clearInterval(sampleTimer);
+        sampleTimer = null;
+
+        if (stats.total < 20) {
+          send("streamlit:setComponentValue", {
+            dataType: "json",
+            value: { error: "Sampel kamera terlalu singkat; ambil minimal sekitar 4 detik." },
+          });
+          $("status").textContent = "Sampel terlalu singkat. Mulai ulang untuk mencoba lagi.";
+        } else {
+          send("streamlit:setComponentValue", {
+            dataType: "json",
+            value: {
+              frames_total: stats.total,
+              frames_face: stats.face,
+              frames_facing: stats.facing,
+              head_motion_deg: stats.motionN ? stats.motionSum / stats.motionN : 0,
+            },
+          });
+          $("status").textContent = `Sampel tersimpan (${stats.total} frame).`;
+        }
+
+        stopTracks();
+        $("clear").disabled = false;
+      }
+
+      function clearSample() {
+        stats = emptyStats();
+        previousAngles = null;
+        send("streamlit:setComponentValue", { dataType: "json", value: null });
+        $("status").textContent = "Sampel kamera dihapus.";
+        $("faceInfo").textContent = "";
+        $("clear").disabled = true;
+      }
+
+      $("start").addEventListener("click", startCamera);
+      $("stop").addEventListener("click", finishCapture);
+      $("clear").addEventListener("click", clearSample);
+      window.addEventListener("pagehide", stopTracks);
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "streamlit:render") {
+          setFrameHeight();
+        }
+      });
+
+      function setFrameHeight() {
+        send("streamlit:setFrameHeight", {
+          height: Math.ceil(document.querySelector(".panel").getBoundingClientRect().height) + 12,
+        });
+      }
+
+      new ResizeObserver(setFrameHeight).observe(document.querySelector(".panel"));
+      send("streamlit:componentReady", { apiVersion: 1 });
+      setFrameHeight();
+    </script>
+  </body>
+</html>

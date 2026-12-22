@@ -66,7 +66,20 @@ python -m app.app
 ```
 Buka `http://127.0.0.1:5000` di browser.
 
-## 5. Deploy ke Render
+## 5. Versi Streamlit gratis (audio unggahan + kamera live)
+
+Aplikasi alternatif Streamlit berada di `streamlit_app/streamlit_app.py`. Versi ini mendukung rekaman/unggahan audio, naskah latihan, dan analisis kamera live di browser. Video tidak dikirim ke server; hanya ringkasan metrik visual yang dipakai untuk skor. Transkripsi mikrofon langsung dari versi Flask tidak tersedia di Streamlit.
+
+Untuk deploy gratis ke Streamlit Community Cloud:
+
+1. Push branch `main` ke GitHub.
+2. Di Streamlit Community Cloud, pilih **Create app** dan repo `GenovaValencio/ArticulaSR`.
+3. Pilih branch `main` dan file utama `streamlit_app/streamlit_app.py`.
+4. Community Cloud akan memakai dependensi di `streamlit_app/requirements.txt`.
+
+Versi ini memakai Whisper `tiny` agar lebih ringan. Muat pertama kali dapat memerlukan waktu karena model diunduh. Fitur kamera memerlukan izin kamera browser dan koneksi ke CDN MediaPipe.
+
+## 6. Deploy versi Flask ke Render
 
 Repo ini menyertakan `render.yaml` untuk deploy sebagai Flask + Socket.IO Web Service:
 
